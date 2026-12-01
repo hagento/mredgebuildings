@@ -79,6 +79,7 @@ export(readECEMF)
 export(readEEAfloorspace)
 export(readEHI)
 export(readEHPA)
+export(readEIA)
 export(readEUBuildingsDB)
 export(readEnergiforsk2016)
 export(readEurObservER)
@@ -211,7 +212,10 @@ importFrom(quitte,
   replace_column,
   revalue.levels
 )
-importFrom(readxl,read_xlsx)
+importFrom(readxl,
+  read_excel,
+  read_xlsx
+)
 importFrom(rlang,
   ":=",
   .data,
