@@ -2,13 +2,14 @@
 #'
 #' Historical residential and commercial floor space per capita is compiled from
 #' several data sources. For each region, only a single source is used: Going
-#' down a fixed priority (Odyssee > IEA EEI > GLOBUS > Daioglou > GEM > EEA), the
+#' down a fixed priority (EIA > Odyssee > IEA EEI > GLOBUS > Daioglou > GEM > EEA), the
 #' highest-priority source that provides any data point for a region contributes
 #' all of its data points (all variables and periods). Individual regions can be
 #' reassigned to a specific source via a fixed list of exceptions. Region/source
-#' combinations listed as outliers are discarded beforehand. Missing
-#' regions and periods are subsequently filled by a sectoral regression on GDP
-#' per capita (and, for residential, population density) that is performed
+#' combinations and single data points listed as outliers are discarded
+#' beforehand. Missing regions and periods are subsequently filled by a
+#' sectoral regression on GDP per capita (and, for residential, population
+#' density) that is performed
 #' region-wise if enough data points exist, otherwise a global regression is
 #' used. Both regressions are fitted on the data of all sources, weighted by
 #' source priority; the global regression additionally weights each region by
@@ -173,7 +174,7 @@ calcFloorspacePast <- function(endOfHistory = 2025, returnPars = FALSE) {
 
 
   # source hierarchy
-  sourcePriority <- c("Odyssee", "IEA EEI", "GLOBUS", "Daioglou", "GEM", "EEA")
+  sourcePriority <- c("EIA", "Odyssee", "IEA EEI", "GLOBUS", "Daioglou", "GEM", "EEA")
 
   # source weights in the regressions decline geometrically with priority rank
   sourceWeightBase <- 0.5
@@ -182,14 +183,24 @@ calcFloorspacePast <- function(endOfHistory = 2025, returnPars = FALSE) {
 
   # exceptions to the source hierarchy overwriting the default priority selection
   sourceExceptions <- list("IEA EEI" = c("FIN", "GRC"),
-                           "GLOBUS"  = c("BGR", "LUX", "MLT", "USA"),
+                           "GLOBUS"  = c("BGR", "LUX", "MLT"),
                            "GEM"     = c("BEL", "EST", "ITA", "LVA", "ROU"))
 
   # region/source combinations excluded from the regressions as outliers
   outlierSources <- list("RUS" = c("GEM"))
 
+  # single data points excluded from the regressions as outliers
+  outlierPoints <- data.frame(source   = "EIA",
+                              region   = "USA",
+                              variable = c("residential", "residential", "commercial"),
+                              period   = c(1997, 2005, 1992))
+
 
   # LOAD DATA ------------------------------------------------------------------
+
+  # EIA (USA only)
+  eia <- readSource("EIA") %>%
+    as.quitte(na.rm = TRUE)
 
   # Odyssee
   odyssee <- readSource("Odyssee") %>%
@@ -291,6 +302,15 @@ calcFloorspacePast <- function(endOfHistory = 2025, returnPars = FALSE) {
     select("region", "period", "density" = "value")
 
 
+  ## EIA ====
+  eia <- eia %>%
+    mutate(value = .data$value * 1e6) %>%
+    left_join(pop, by = c("region", "period")) %>%
+    mutate(value = .data$value / .data$pop,
+           source = "EIA") %>%
+    select("region", "period", "variable", "source", "value")
+
+
   ## Odyssee ====
   odyssee <- odyssee %>%
     filter(.data$variable %in% names(varMapOdyssee)) %>%
@@ -376,7 +396,7 @@ calcFloorspacePast <- function(endOfHistory = 2025, returnPars = FALSE) {
   # Going down 'sourcePriority', the highest-priority source that provides any
   # data point for a region contributes all of its data points, unless a
   # variable/region combo is reassigned in 'sourceExceptions'. Outliers listed in
-  # 'outlierSources' are discarded entirely.
+  # 'outlierSources' and 'outlierPoints' are discarded entirely.
 
   # flatten outliers to (region, source) pairs
   outliers <- outlierSources %>%
@@ -384,10 +404,12 @@ calcFloorspacePast <- function(endOfHistory = 2025, returnPars = FALSE) {
     unnest("source")
 
   dataSources <- odyssee %>%
-    rbind(eei, globus, daioglou, eea, gem) %>%
+    rbind(eia, eei, globus, daioglou, eea, gem) %>%
     filter(!is.na(.data$value),
+           .data$period >= periodBegin,
            .data$period <= endOfHistory) %>%
-    anti_join(outliers, by = c("region", "source"))
+    anti_join(outliers, by = c("region", "source")) %>%
+    anti_join(outlierPoints, by = c("source", "region", "variable", "period"))
 
 
   # flatten exceptions to (region, source) pairs
