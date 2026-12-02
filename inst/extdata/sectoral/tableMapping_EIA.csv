@@ -1,0 +1,12 @@
+survey,table,label,position,unit
+CBECS,T4,All buildings,1,million ft2
+CBECS,T32,All buildings,1,million ft2
+CBECS,T7,All buildings,1,million ft2
+CBECS,A9,All buildings,1,million ft2
+CBECS,T1,All buildings,2,million ft2
+CBECS,B7,All buildings,1,million ft2
+CBECS,A6,All buildings,1,million ft2
+CBECS,B1,All buildings,2,million ft2
+RECS,total,Total U.S. Households,3,billion ft2
+RECS,HC1.1.1,Total,3,billion ft2
+RECS,HC10.1,Total|All homes,2,billion ft2
